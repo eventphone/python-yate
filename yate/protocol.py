@@ -42,7 +42,11 @@ def yate_encode_bytes(byte_input: bytes):
 
 def yate_decode_split(bytes_input):
     output = bytes_input.split(b":")
-    output = [yate_decode_bytes(param).decode("utf-8") for param in output]
+    try:
+        output = [yate_decode_bytes(param).decode("utf-8") for param in output]
+    except UnicodeDecodeError:
+        undecoded_output = [yate_decode_bytes(param) for param in output]
+        raise YateInvalidUnicodeMessage(undecoded_output)
     return output
 
 
@@ -67,6 +71,11 @@ def yate_parse_keyvalue(params):
 class YateMessageParsingError(Exception):
     def __init__(self, message):
         super().__init__(message)
+
+
+class YateInvalidUnicodeMessage(Exception):
+    def __init__(self, split_message):
+        self.split_message = split_message
 
 
 def parse_yate_message(bytes_input):

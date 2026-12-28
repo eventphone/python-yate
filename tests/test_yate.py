@@ -164,6 +164,11 @@ class YateMessageProcessingTests(unittest.TestCase):
         mock_method.assert_called_with(b"%%<message:0xbeef:false:call.hangup:ret:channel=dump/3")
 
 
+    @patch.object(YateBase, "_send_message_raw")
+    def test_answers_invalid_unicode_messages(self, mock_method):
+        self.y._recv_message_raw(b"%%>message:0xbeef::call.hangup:ret:caller=\xe6bla,channel=dump/3")
+        mock_method.assert_called_with(b"%%<message:0xbeef:false:call.hangup:ret:caller=\xe6bla,channel=dump/3")
+
 
 class YateWatchProcessingTests(unittest.TestCase):
     def setUp(self):
