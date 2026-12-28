@@ -3,7 +3,8 @@ import random
 import string
 import time
 
-from yate.protocol import parse_yate_message, InstallRequest, UninstallRequest, WatchRequest, UnwatchRequest, ConnectToYate, SetLocalRequest
+from yate.protocol import parse_yate_message, InstallRequest, UninstallRequest, WatchRequest, UnwatchRequest, \
+    ConnectToYate, SetLocalRequest, YateInvalidUnicodeMessage, yate_encode_bytes
 
 logger = logging.getLogger("yate")
 
@@ -197,8 +198,21 @@ class YateBase:
     def _recv_message_raw(self, raw_data):
         try:
             message = parse_yate_message(raw_data)
+        except YateInvalidUnicodeMessage as e:
+            # if this is a message request, we try to decline to act on this message to avoid triggering
+            # yate waiting for timeout
+            split_message = e.split_message
+            if len(split_message) > 2 and split_message[0] == b"%>message":
+                self._answer_invalid_unicode_message(e.split_message)
+            return
         except Exception as e:
             logging.error("Incoming yate message did not parse: {}".format(str(e)))
             return  # for now ignore messages with parsing errors
         if hasattr(self, "_handle_yate_{}".format(message.msg_type)):
             getattr(self, "_handle_yate_{}".format(message.msg_type))(message)
+
+    def _answer_invalid_unicode_message(self, split_message):
+        split_message[0] = b"%<message"
+        split_message[2] = b"false"
+        encoded_message = b":".join([yate_encode_bytes(b) for b in split_message])
+        self._send_message_raw(encoded_message)
